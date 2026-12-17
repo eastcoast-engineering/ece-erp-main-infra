@@ -40,3 +40,17 @@ run "reject_pending_zone" {
   }
   expect_failures = [aws_ses_domain_identity.sender["example.com"]]
 }
+
+run "external_dns" {
+  command = plan
+  variables { domains = { "example.pp.ua" = { external_zone = "example.pp.ua", organisation_id = "12345678-0000-4000-b000-000000000001" } } }
+  assert {
+    condition     = length(data.cloudflare_zone.owned) == 0 && length(cloudflare_dns_record.mx) == 0 && length(cloudflare_dns_record.dkim) == 0 && length(output.external_dns_records["example.pp.ua"]) == 7 && aws_ses_domain_mail_from.sender["example.pp.ua"].mail_from_domain == "bounce.example.pp.ua"
+    error_message = "Externally managed domains need seven records and no DNS writes."
+  }
+}
+run "reject_wrong_external_zone" {
+  command = plan
+  variables { domains = { "example.pp.ua" = { external_zone = "wrong.pp.ua", organisation_id = "12345678-0000-4000-b000-000000000001" } } }
+  expect_failures = [var.domains]
+}

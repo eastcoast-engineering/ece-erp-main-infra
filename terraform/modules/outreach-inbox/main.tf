@@ -9,23 +9,29 @@ variable "backend_role" {
 }
 variable "receiving" {
   type = object({
-    domain   = string
-    zone_id  = string
-    rule_set = string
+    domain        = string
+    zone_id       = optional(string)
+    external_zone = optional(string)
+    rule_set      = string
   })
   default = null
   validation {
-    condition     = var.receiving == null ? true : can(regex("^replies[.][a-z0-9.-]+[.][a-z]+$", var.receiving.domain)) && length(var.receiving.rule_set) > 0
+    condition = var.receiving == null ? true : can(regex("^replies[.][a-z0-9.-]+[.][a-z]+$", var.receiving.domain)) && length(var.receiving.rule_set) > 0 && (
+      var.receiving.external_zone == null ? try(length(var.receiving.zone_id) > 0, false) :
+      var.receiving.zone_id == null && var.receiving.domain == "replies.${var.receiving.external_zone}"
+    )
     error_message = "Use replies.<owned domain> and an explicitly selected SES rule set."
   }
 }
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 locals {
-  account = data.aws_caller_identity.current.account_id
-  region  = data.aws_region.current.region
-  bucket  = "${var.name}-${local.account}-${local.region}"
-  enabled = var.receiving != null
+  account  = data.aws_caller_identity.current.account_id
+  region   = data.aws_region.current.region
+  bucket   = "${var.name}-${local.account}-${local.region}"
+  enabled  = var.receiving != null
+  external = try(var.receiving.external_zone != null, false)
+  inbound  = "inbound-smtp.${local.region}.amazonaws.com"
 }
 resource "aws_s3_bucket" "mail" {
   bucket        = local.bucket
@@ -113,7 +119,7 @@ resource "aws_ses_domain_identity" "reply" {
   domain = var.receiving.domain
 }
 resource "aws_route53_record" "identity" {
-  count   = local.enabled ? 1 : 0
+  count   = local.enabled && !local.external ? 1 : 0
   zone_id = var.receiving.zone_id
   name    = "_amazonses.${var.receiving.domain}"
   type    = "TXT"
@@ -136,12 +142,12 @@ resource "aws_ses_receipt_rule" "reply" {
   depends_on = [aws_s3_bucket_policy.from_ses, aws_s3_bucket_notification.replies, aws_route53_record.identity]
 }
 resource "aws_route53_record" "inbound" {
-  count      = local.enabled ? 1 : 0
+  count      = local.enabled && !local.external ? 1 : 0
   zone_id    = var.receiving.zone_id
   name       = var.receiving.domain
   type       = "MX"
   ttl        = 300
-  records    = ["10 inbound-smtp.${local.region}.amazonaws.com"]
+  records    = ["10 ${local.inbound}"]
   depends_on = [aws_ses_receipt_rule.reply]
 }
 output "backend_environment" {
@@ -150,4 +156,11 @@ output "backend_environment" {
     OUTREACH_INBOUND_QUEUE_URL = aws_sqs_queue.events.url
     OUTREACH_REPLY_TO          = local.enabled ? "campaign@${var.receiving.domain}" : ""
   }
+}
+
+output "external_dns_records" {
+  value = local.external ? [
+    { type = "TXT", name = "_amazonses.${var.receiving.domain}", value = aws_ses_domain_identity.reply[0].verification_token },
+    { type = "MX", name = var.receiving.domain, value = local.inbound, priority = 10 }
+  ] : []
 }

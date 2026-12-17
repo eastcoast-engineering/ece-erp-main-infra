@@ -1,8 +1,10 @@
-# Full campaign domains with Cloudflare DNS and Amazon SES
+# Registered campaign domains and Amazon SES
 
 This opt-in stack runs independently of transactional mail and uses a separate Terraform state. Use one authoritative domain set per SES region and account. Confirm the account's contact list allowance before rollout. Retain the list and opt-outs across identity changes. An address is a sending alias, with replies routed to an operator-controlled inbox. SES does not create login mailboxes.
 
-In Email Cold Calling open Campaigns, select a campaign and go to Domains. Open a domain and choose DNS records. Confirm control of the registered domain and delegation to Cloudflare. Supply the zone ID and export a request. Review both the organisation and domain against the account before merging into the full deployment map. Never replace another organisation's entries. Each domain must match its active zone exactly.
+Domain registration runs independently of this stack. Adding a domain in the campaign never creates an SES identity or sends AWS verification mail. The infrastructure operator must confirm the active registration, its organisation and authority over DNS before provisioning. Keep the full deployment map and preserve other organisations' entries.
+
+Choose exactly one DNS mode per domain. Use zone_id for a managed active Cloudflare zone. For external DNS such as NIC.UA, set external_zone to the exact registered domain name and omit zone_id. Terraform then outputs external_dns_records for manual publication by the operator, including three DKIM CNAMEs, verification TXT, SPF, DMARC and bounce MX. Never publish the bounce MX as the reply mailbox. Use the inbox module for replies. Wait for DNS propagation and check mail readiness separately. Never use an unactivated order or a registrar search result as proof of control.
 
 Example input for a reviewed deployment, with placeholder identifiers
 
@@ -15,13 +17,13 @@ domains = {
 }
 ```
 
-Provide CLOUDFLARE_API_TOKEN to the Terraform runner only with Zone Read and DNS Edit for approved zones. Keep the separate Registrar credential out of Terraform. Review existing records and import conflicting resources intentionally. The stack creates SES authentication records only. The bounce MX is for MAIL FROM, never an inbox. Keep transactional and pre-existing Route 53 states separate. Plan any migration of legacy identities independently before changing a deployed state.
+For managed zones provide CLOUDFLARE_API_TOKEN to the Terraform runner only with Zone Read and DNS Edit for approved zones. Keep the separate Registrar credential out of Terraform. Review existing records and import conflicting resources intentionally. The stack creates SES authentication records only. The bounce MX is for MAIL FROM, never an inbox. Keep transactional and pre-existing Route 53 states separate. Plan any migration of legacy identities independently before changing a deployed state.
 
 Set backend_role to the ECS task role and use the same AWS region as the task. Run terraform init, validate and plan against the dedicated state. Apply only after operator approval. Transfer backend_environment outputs into the task along with OUTREACH_TEST_INBOX and OUTREACH_REPLY_TO. Verify control of both inboxes. For inbound processing use the separate [outreach inbox](../outreach-inbox/README.md) stack or a dedicated plus-addressable IMAP mailbox. Limit OUTREACH_LIVE_ORGS to approved organisation UUIDs. OUTREACH_SES_ENABLED defaults to false. Remove expired identities from the reviewed deployment set once sending stops. Retain bounce handling during the provider retry period.
 
 ## Local tests
 
-Run terraform init -backend=false, terraform fmt -check -recursive, terraform validate and terraform test. The three plan tests mock Cloudflare and AWS. No inbox placement is guaranteed.
+Run terraform init -backend=false, terraform fmt -check -recursive, terraform validate and terraform test. The five plan tests mock Cloudflare and AWS and include the external DNS path. No inbox placement is guaranteed.
 
 ## Deployment-only checklist (WEB-UI-012)
 

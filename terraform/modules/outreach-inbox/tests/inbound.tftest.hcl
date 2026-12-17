@@ -25,3 +25,17 @@ run "reject_apex" {
   variables { receiving = { domain = "example.test", zone_id = "Z0123456789", rule_set = "existing" } }
   expect_failures = [var.receiving]
 }
+
+run "external_reply_dns" {
+  command = plan
+  variables { receiving = { domain = "replies.example.pp.ua", external_zone = "example.pp.ua", rule_set = "existing" } }
+  assert {
+    condition     = length(aws_route53_record.inbound) == 0 && length(aws_route53_record.identity) == 0 && length(aws_ses_receipt_rule.reply) == 1 && output.external_dns_records[1].value == "inbound-smtp.us-east-1.amazonaws.com" && output.external_dns_records[1].name == "replies.example.pp.ua" && output.external_dns_records[0].name == "_amazonses.replies.example.pp.ua"
+    error_message = "External DNS needs the exact regional reply MX and TXT without any Route 53 changes."
+  }
+}
+run "reject_wrong_reply_zone" {
+  command = plan
+  variables { receiving = { domain = "replies.example.pp.ua", external_zone = "other.pp.ua", rule_set = "existing" } }
+  expect_failures = [var.receiving]
+}
