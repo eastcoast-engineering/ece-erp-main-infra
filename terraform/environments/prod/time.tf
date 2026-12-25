@@ -15,6 +15,6 @@ module "time_cron" {
   api_url      = "https://${local.backend_api_domain}"
   cron_token   = random_password.time_cron.result
   enabled      = var.time_cron_enabled
-  depends_on   = [module.backend]
+  # Production has no backend module. The scheduler uses the API domain above.
 }
 output "time_cron_failed_ticks_queue_url" { value = module.time_cron.dead_letter_queue_url }

@@ -452,3 +452,67 @@ See backend `docs/TIME.md` for local cron examples, clock precision, timezone
 boundaries and missed-tick replay. Failed events retain their original timestamp;
 replay within48hours. Historical pipeline catch-up policy is owned by Integration
 schedule dispatch, separate from globally idempotent clock recording.
+
+## Service logs in Loki
+
+The dev and prod Terraform roots own independent private buckets, public access
+blocks, AES256 encryption, TLS requirements and an ECS task role per environment.
+Read the outputs `loki_bucket` and `loki_task_role_arn` in the relevant root.
+Only the Loki task uses this role. Application services use the HTTP push API.
+Provisioning storage does not start Loki, deploy Grafana or enable log shipping.
+
+### Local verification
+
+Use a local Loki 3.7.11 binary. From this checkout, start a loopback instance
+with a private, absolute data directory. The local script uses filesystem
+storage and makes no S3 requests.
+
+```sh
+export LOKI_DATA_DIR="$HOME/.local/share/workwife/loki"
+observability/local-loki.sh
+```
+
+Set `LOG_ENVIRONMENT=local` and `LOKI_URL=http://127.0.0.1:3100` for each
+local binary. Empty LOKI_URL leaves console output enabled on its own.
+Run the commands below from this checkout to query recent events.
+
+```sh
+observability/logs.py integrations --minutes 30 --contains poll_failed
+observability/logs.py all --minutes 10 --limit 100
+```
+
+A healthy /ready response alone cannot prove ingestion. Confirm a new entry
+with query_range. Check disk space and Loki WAL warnings after a rejected write.
+Local applications keep running when logging fails. Each process has a 2048-entry
+queue and sends batches of up to 128 after at most 500 ms of collection. The
+sender retries network errors, 429 and server errors twice. Rejected or excess
+batches can be lost. Keep business history, leases, cursors and delivery
+deduplication in their owner repositories. No raw SQL, mail or request bodies
+are needed for operational searches.
+
+### Hosted configuration
+
+Use one private Loki runtime per environment, with a persistent writable
+LOKI_DATA_DIR, AWS_REGION and the matching Terraform LOKI_BUCKET value.
+Run `loki -config.file=observability/loki.yaml -config.expand-env`. The
+single-process TSDB configuration assumes a single writer and stores chunks
+and index data in S3. Keep WAL, index staging and cache on the private volume.
+There is no automatic retention period. Set retention through Loki before
+introducing any deletion policy. Never expire chunks independently of the index.
+
+Keep port 3100 on loopback. Use an authenticated TLS proxy in the same network
+namespace that accepts only POST /loki/api/v1/push from authorised services.
+Use a separate ingest token per environment, injected at runtime via the
+secret manager. Configure LOKI_URL with the HTTPS origin, LOKI_TOKEN with the
+bearer token and LOG_ENVIRONMENT with dev or prod. Avoid logging proxy headers.
+An environment label is a filter, not an access control. Separate the two
+read paths and restrict Grafana to authorised operators.
+
+Mount observability/grafana/provisioning/datasources/loki.yaml into the
+Grafana provisioning directory on that network. In Explore choose Workwife
+Loki. Search with `{environment="dev",service_name="integrations"} | json | event="poll_failed"`.
+For scripted reads through a local Grafana tunnel on port 3000 use
+`observability/logs.py all --environment dev --grafana` with a read-only
+GRAFANA_TOKEN in the environment. Verify a synthetic marker after flush and
+restart, denied unauthenticated requests and no visibility into the other
+account before enabling live senders.
