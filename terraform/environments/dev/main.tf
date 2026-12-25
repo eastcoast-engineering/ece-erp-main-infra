@@ -152,6 +152,7 @@ module "backend" {
   task_cpu                    = var.backend_task_cpu
   task_memory                 = var.backend_task_memory
   initial_desired_count       = var.backend_initial_desired_count
+  logging_sidecar             = var.logging_sidecar
   container_environment       = var.backend_container_environment
   container_secret_parameters = module.backend_secrets.parameter_arns
   ecr_force_delete            = true

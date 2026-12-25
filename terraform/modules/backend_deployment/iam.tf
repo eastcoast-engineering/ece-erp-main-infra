@@ -31,6 +31,16 @@ data "aws_iam_policy_document" "runtime_secrets" {
   }
 
   dynamic "statement" {
+    for_each = var.logging_sidecar[*]
+    content {
+      sid       = "ReadLokiGatewayToken"
+      effect    = "Allow"
+      actions   = ["ssm:GetParameters"]
+      resources = [statement.value.token_parameter_arn]
+    }
+  }
+
+  dynamic "statement" {
     for_each = length(var.container_secret_parameters) == 0 ? [] : [1]
 
     content {

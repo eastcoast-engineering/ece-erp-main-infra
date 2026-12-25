@@ -1,0 +1,25 @@
+// Bind only within this task's shared network namespace.
+loki.source.api "services" {
+  http {
+    listen_address = "127.0.0.1"
+    listen_port    = 3500
+  }
+  grpc {
+    listen_address = "127.0.0.1"
+    listen_port    = 3501
+  }
+  forward_to = [loki.write.private.receiver]
+}
+
+loki.write "private" {
+  endpoint {
+    url        = sys.env("LOKI_PUSH_URL")
+    batch_wait = "1s"
+    batch_size = "256KiB"
+
+    authorization {
+      type        = "Bearer"
+      credentials = sys.env("LOKI_GATEWAY_TOKEN")
+    }
+  }
+}

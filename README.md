@@ -516,3 +516,40 @@ For scripted reads through a local Grafana tunnel on port 3000 use
 GRAFANA_TOKEN in the environment. Verify a synthetic marker after flush and
 restart, denied unauthenticated requests and no visibility into the other
 account before enabling live senders.
+
+### Optional Alloy sidecar
+
+Build the image from `observability/Dockerfile` with `observability` as its
+build context. The ECS backend module accepts this optional input. Leave
+`logging_sidecar` null to retain the current task configuration.
+
+```hcl
+logging_sidecar = {
+  image               = "<private-repository>@sha256:<image-digest>"
+  push_url            = "https://logs.internal.example/loki/api/v1/push"
+  token_parameter_arn = "arn:aws:ssm:<region>:<account>:parameter/<environment>/loki/ingest"
+}
+```
+
+The development root passes this input to the backend module. The production
+backend remains disabled. Only the sidecar receives the SSM SecureString.
+Keep the application and Alloy in the same task network namespace. The module
+sets `LOKI_URL=http://127.0.0.1:3500` and `LOG_ENVIRONMENT` for the application.
+The receiver, gRPC and diagnostics ports bind only to loopback. Allow for
+128 MiB of reserved memory and measure actual usage before rollout.
+
+For local verification run Loki on loopback port 3100, then run
+
+```sh
+LOKI_PUSH_URL=http://127.0.0.1:3100/loki/api/v1/push LOKI_GATEWAY_TOKEN=local-fixture \
+  alloy run --disable-reporting --server.http.listen-addr=127.0.0.1:12345 \
+  --storage.path="$(mktemp -d)" observability/sidecar.alloy
+# In another shell
+python3 -B observability/test-sidecar.py
+```
+
+The probe checks six synthetic streams and environment filtering. The sender
+and Alloy buffer in memory. They can drop diagnostics during startup, lengthy
+outages or task replacement. Monitor Alloy health and dropped entries before
+relying on this path. If durable buffering becomes necessary, use AWS SQS with
+a dedicated consumer and replay handling. No queue is provisioned here.

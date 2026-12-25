@@ -30,7 +30,7 @@ resource "aws_ecs_task_definition" "api" {
     cpu_architecture        = "ARM64"
   }
 
-  container_definitions = jsonencode([
+  container_definitions = jsonencode(concat([
     merge({
       name      = local.container_name
       image     = "${aws_ecr_repository.api.repository_url}:bootstrap"
@@ -119,7 +119,7 @@ resource "aws_ecs_task_definition" "api" {
           }
         ],
         [
-          for key, value in var.container_environment : {
+          for key, value in merge(var.container_environment, local.logging_environment) : {
             name  = key
             value = value
           }
@@ -152,7 +152,7 @@ resource "aws_ecs_task_definition" "api" {
         }
       }
     } : {})
-  ])
+  ], local.logging_containers))
 
   depends_on = [
     aws_iam_role_policy_attachment.ecs_execution,
@@ -160,6 +160,13 @@ resource "aws_ecs_task_definition" "api" {
   ]
 
   lifecycle {
+    precondition {
+      condition = var.logging_sidecar == null || length(setintersection(
+        toset(concat(keys(var.container_environment), keys(var.container_secret_parameters))),
+        toset(["LOKI_TOKEN", "LOKI_GATEWAY_TOKEN", "LOKI_URL", "LOG_ENVIRONMENT"])
+      )) == 0
+      error_message = "The logging sidecar owns Loki configuration and credentials."
+    }
     precondition {
       condition = length(setintersection(
         toset(keys(var.container_environment)),
