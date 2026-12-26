@@ -6,7 +6,7 @@ import urllib.parse
 import uuid
 
 marker = "sidecar-" + str(uuid.uuid4())
-services = {"main", "integrations", "domains", "admin", "leads", "ai"}
+services = {"main", "integrations", "domains", "admin", "leads", "ai", "rql", "time"}
 for service in services:
     stream = {"stream": {"service_name":service, "environment":"test"},
               "values":[[str(time.time_ns()), json.dumps({"event":marker, "level":"INFO"})]]}
@@ -26,4 +26,4 @@ for attempt in range(15):
 assert {r["stream"]["service_name"] for r in result} == services
 assert all(len(r["values"]) == 1 for r in result)
 assert not query("local")
-print("Retrieved one matching event from each of six synthetic service streams")
+print("Retrieved one matching event from each of eight synthetic service streams")

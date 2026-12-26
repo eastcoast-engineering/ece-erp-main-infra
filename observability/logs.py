@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("service", choices=("main", "integrations", "leads", "domains", "admin", "ai", "all"))
+parser.add_argument("service", choices=("main", "integrations", "leads", "domains", "admin", "ai", "rql", "time", "all"))
 parser.add_argument("--environment", choices=("local", "test", "dev", "prod"), default="local")
 parser.add_argument("--minutes", type=int, default=15)
 parser.add_argument("--limit", type=int, default=100)

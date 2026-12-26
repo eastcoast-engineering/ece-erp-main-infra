@@ -517,6 +517,30 @@ GRAFANA_TOKEN in the environment. Verify a synthetic marker after flush and
 restart, denied unauthenticated requests and no visibility into the other
 account before enabling live senders.
 
+### Local Docker verification
+
+From the ERP root run `python3 -B ece_crm_main_infra/observability/local-stack.py up -d`.
+This project runs Alloy, Loki with filesystem storage, and Grafana in Docker.
+Its bridge publishes only on the host loopback interface. Local configuration
+is rendered from the deployment files, with no S3 or external push endpoint.
+The first start creates a random Grafana password under
+`~/.local/share/workwife/observability/admin-password` (owner read/write).
+Keep this local file private. The password initializes an empty Grafana volume.
+Sign in at http://127.0.0.1:3000 as admin. In Explore choose **Workwife Loki**
+and query `{environment="test"} | json | event="request_completed"`.
+Operator access is required. Host-local Alloy and Loki ports are unauthenticated
+and intended for isolated development with synthetic data only.
+
+Build the debug binaries in each service root with `cargo build --locked`
+and include Main packages app-server, route-time and
+ece-erp-rql-service. Run `python3 -B scripts/test_sidecar_docker.py --restart`
+from ERP. The probe checks actual startup events, HTTP and gRPC fixtures,
+anonymous Grafana denial and identical events after restarting the local Loki
+container. It does not start ERP workers or execute business operations.
+Use `python3 -B ece_crm_main_infra/observability/local-stack.py stop` to pause
+these containers and retain the volumes. Keep data volumes and the password
+file together. Running the direct push probe alone verifies synthetic streams.
+
 ### Optional Alloy sidecar
 
 Build the image from `observability/Dockerfile` with `observability` as its
@@ -548,7 +572,7 @@ LOKI_PUSH_URL=http://127.0.0.1:3100/loki/api/v1/push LOKI_GATEWAY_TOKEN=local-fi
 python3 -B observability/test-sidecar.py
 ```
 
-The probe checks six synthetic streams and environment filtering. The sender
+The probe checks eight synthetic streams and environment filtering. The sender
 and Alloy buffer in memory. They can drop diagnostics during startup, lengthy
 outages or task replacement. Monitor Alloy health and dropped entries before
 relying on this path. If durable buffering becomes necessary, use AWS SQS with

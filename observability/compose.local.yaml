@@ -1,0 +1,43 @@
+name: workwife-observability
+services:
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.expand-env", "-config.file=/etc/loki/local.yaml"]
+    environment:
+      LOKI_DATA_DIR: /loki
+    volumes:
+      - loki-data:/loki
+      - ${WW_LOG_DIR:?}/loki.yaml:/etc/loki/local.yaml:ro
+    ports: ["127.0.0.1:3100:3100"]
+    stop_grace_period: 60s
+  alloy:
+    image: grafana/alloy:v1.23.0
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      LOKI_PUSH_URL: http://loki:3100/loki/api/v1/push
+      LOKI_GATEWAY_TOKEN: local-fixture
+    volumes:
+      - ${WW_LOG_DIR:?}/sidecar.alloy:/etc/alloy/config.alloy:ro
+    ports: ["127.0.0.1:3500:3500"]
+    depends_on: [loki]
+  grafana:
+    image: grafana/grafana:12.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/admin_password
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    secrets: [admin_password]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ${WW_LOG_DIR:?}/datasource.yaml:/etc/grafana/provisioning/datasources/loki.yaml:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [loki]
+secrets:
+  admin_password:
+    file: ${WW_LOG_DIR:?}/admin-password
+volumes:
+  loki-data:
+  grafana-data:
