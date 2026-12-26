@@ -48,6 +48,7 @@ resource "aws_ecs_task_definition" "api" {
       ]
 
       environment = concat(
+        var.enable_rql ? [local.rql_address] : [],
         [
           {
             name  = "APP_ENV"
@@ -127,6 +128,7 @@ resource "aws_ecs_task_definition" "api" {
       )
 
       secrets = concat(
+        var.enable_rql ? [{ name = "RQL_GRPC_TOKEN", valueFrom = local.rql_parameters.RQL_GRPC_TOKEN }] : [],
         [
           {
             name      = "DB_PASSWORD"
@@ -152,14 +154,19 @@ resource "aws_ecs_task_definition" "api" {
         }
       }
     } : {})
-  ], local.logging_containers))
+  ], local.rql_containers, local.logging_containers))
 
   depends_on = [
     aws_iam_role_policy_attachment.ecs_execution,
     aws_iam_role_policy.runtime_secrets,
+    terraform_data.rql_readers,
   ]
 
   lifecycle {
+    precondition {
+      condition     = alltrue([for key in concat(keys(var.container_environment), keys(var.container_secret_parameters)) : !startswith(upper(key), "RQL_")])
+      error_message = "RQL connection settings belong to the private RQL container."
+    }
     precondition {
       condition = var.logging_sidecar == null || length(setintersection(
         toset(concat(keys(var.container_environment), keys(var.container_secret_parameters))),

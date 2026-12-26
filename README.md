@@ -553,3 +553,51 @@ and Alloy buffer in memory. They can drop diagnostics during startup, lengthy
 outages or task replacement. Monitor Alloy health and dropped entries before
 relying on this path. If durable buffering becomes necessary, use AWS SQS with
 a dedicated consumer and replay handling. No queue is provisioned here.
+
+## RQL on the existing PostgreSQL databases
+
+The API and RQL run as separate processes in one Fargate task. Main sends
+authenticated gRPC to 127.0.0.1 on port 50156. There is no public listener,
+additional RDS instance, migration or RQL data store. Main and Integrations
+share one physical database. AI, Admin, Lead Database and Domains each have
+their own. Budget one to five extra PostgreSQL sessions per target per task,
+including overlapping tasks during deployments.
+
+### Provision readers
+
+1. Build the reviewed backend revision and run
+   `cargo run --locked -p ece-erp-rql-service --example reader_columns > reader.tsv`
+   in that checkout. Review the owner, relation and columns. Include current
+   permission lookups and explicitly registered legacy dependencies only.
+   No new views are needed. Review inherited PUBLIC privileges independently.
+2. Use a private runner with Python 3, psycopg 3 and a trusted PostgreSQL CA.
+   Use one dedicated login per existing target, named `workwife_rql_main`,
+   `workwife_rql_ai`, `workwife_rql_admin`, `workwife_rql_lead` and
+   `workwife_rql_domain`. Supply `RQL_READER_MANIFEST` as the absolute TSV path.
+   For each of MAIN, AI, ADMIN, LEAD and DOMAIN supply the runner with
+   `RQL_<OWNER>_OWNER_URL` and `RQL_<OWNER>_DATABASE_URL` for the same target.
+   Use single-host URLs without query parameters, strong unique reader passwords
+   and verified TLS for cloud targets. Keep secrets out of state, command lines,
+   tfvars and source control.
+3. For Terraform-managed bootstrap, set `rql_reader_manifest_sha256` to the
+   reviewed file digest. The default null leaves role administration external.
+   The optional provisioner creates missing reader logins and grants
+   column-level SELECT. Other than connection and schema checks, Admin, Lead
+   and Domain readers receive no data access. Existing unsafe roles or excess
+   grants stop bootstrap. Review existing grants manually for removals and
+   credential rotations. There is no automatic revoke or role deletion.
+   Each target commits independently. Recheck all five after any failure.
+4. Store the same five reader URLs and a private random `RQL_GRPC_TOKEN` of at
+   least 32 printable characters as SSM SecureStrings under
+   `/workwife/<environment>/rql/<lowercase_variable_name>`. Keep owner secrets
+   off the RQL container. Main receives only the RQL address and token.
+   The execution role can resolve the six explicit parameter ARNs.
+5. Validate Terraform and review the plan before enabling `enable_rql`.
+   Deploy the matching image to both containers together. Missing configuration
+   disables reporting on the new gateway. A failed reader startup stops the
+   task. Existing production backend resources are commented out in this
+   checkout. Enabling a variable alone will not launch that stack.
+6. Check both task containers and PostgreSQL sessions. As an authorised
+   administrator, compare assigned employee agents with the report in AI
+   Assistant. See the backend RQL service guide for test prerequisites.
+   Perform destructive privilege tests only against disposable fixtures.

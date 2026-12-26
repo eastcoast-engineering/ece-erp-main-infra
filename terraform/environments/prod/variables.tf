@@ -320,3 +320,15 @@ variable "database_password" {
   default     = null
   nullable    = true
 }
+
+variable "enable_rql" {
+  description = "Enable the private RQL process when the backend stack and all six SecureStrings are ready."
+  type        = bool
+  default     = false
+}
+
+variable "rql_reader_manifest_sha256" {
+  description = "Reviewed RQL column manifest digest for optional database bootstrap on a private runner."
+  type        = string
+  default     = null
+}

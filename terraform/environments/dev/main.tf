@@ -153,6 +153,8 @@ module "backend" {
   task_memory                 = var.backend_task_memory
   initial_desired_count       = var.backend_initial_desired_count
   logging_sidecar             = var.logging_sidecar
+  enable_rql                  = var.enable_rql
+  rql_reader_manifest_sha256  = var.rql_reader_manifest_sha256
   container_environment       = var.backend_container_environment
   container_secret_parameters = module.backend_secrets.parameter_arns
   ecr_force_delete            = true

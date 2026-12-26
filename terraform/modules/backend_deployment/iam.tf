@@ -31,6 +31,16 @@ data "aws_iam_policy_document" "runtime_secrets" {
   }
 
   dynamic "statement" {
+    for_each = var.enable_rql ? [1] : []
+    content {
+      sid       = "ReadPrivateRqlParameters"
+      effect    = "Allow"
+      actions   = ["ssm:GetParameters"]
+      resources = values(local.rql_parameters)
+    }
+  }
+
+  dynamic "statement" {
     for_each = var.logging_sidecar[*]
     content {
       sid       = "ReadLokiGatewayToken"
