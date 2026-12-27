@@ -87,6 +87,10 @@ resource "aws_ecs_task_definition" "api" {
             value = var.aws_region
           },
           {
+            name  = "SMS_QUEUE_URL"
+            value = aws_sqs_queue.sms.url
+          },
+          {
             name  = "AWS_SES_FROM_EMAIL"
             value = var.ses_from_email
           },

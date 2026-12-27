@@ -78,3 +78,11 @@ output "mailpit_ses_verification_token" {
 output "mailpit_ses_dkim_tokens" {
   value = module.mailpit_ses_identity.dkim_tokens
 }
+
+output "sms_queue_url" {
+  value = module.backend.sms_queue_url
+}
+
+output "sms_consumer_policy_arn" {
+  value = module.backend.sms_consumer_policy_arn
+}

@@ -625,3 +625,13 @@ including overlapping tasks during deployments.
    administrator, compare assigned employee agents with the report in AI
    Assistant. See the backend RQL service guide for test prerequisites.
    Perform destructive privilege tests only against disposable fixtures.
+
+## SMS monitoring
+
+The backend deployment module provisions a dedicated encrypted queue and
+dead-letter queue. Main gets SMS_QUEUE_URL and send permission. For the
+separately hosted Admin gateway, attach the environment's sms_consumer_policy_arn
+to its workload role, set SMS_QUEUE_URL to sms_queue_url and use the same
+AWS region. Migrate Admin first. Inspect queue age and dead letters before
+redrive. Treat both queues as sensitive. No carrier permission is needed.
+Dev exposes both outputs. The production backend module remains disabled.
