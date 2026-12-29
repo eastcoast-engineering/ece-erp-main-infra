@@ -31,7 +31,7 @@ def permissions():
         require(all(re.fullmatch("[a-z_][a-z0-9_]*", v) for v in [table, *names]), "Bad identifier")
         require(table not in allowed[owner], "Duplicate table")
         allowed[owner][table] = set(names)
-    require(set(allowed["AI"]) == {"employee_agents", "ai_model_connections"}, "Unexpected AI tables")
+    require(set(allowed["AI"]) == {"employee_agents", "ai_model_connections", "ai_token_usage"}, "Unexpected AI tables")
     require("employments" in allowed["MAIN"], "Missing employment permissions")
     return allowed
 

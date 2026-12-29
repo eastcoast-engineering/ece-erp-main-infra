@@ -593,6 +593,10 @@ including overlapping tasks during deployments.
    `cargo run --locked -p ece-erp-rql-service --example reader_columns > reader.tsv`
    in that checkout. Review the owner, relation and columns. Include current
    permission lookups and explicitly registered legacy dependencies only.
+   After the AI token usage migration, regenerate the reader manifest and
+   review the AI reader's ai_token_usage columns. Use the new digest before
+   deploying the reports. Only aggregate counters, dates and scope and model
+   identifiers are required for this table.
    No new views are needed. Review inherited PUBLIC privileges independently.
 2. Use a private runner with Python 3, psycopg 3 and a trusted PostgreSQL CA.
    Use one dedicated login per existing target, named `workwife_rql_main`,
